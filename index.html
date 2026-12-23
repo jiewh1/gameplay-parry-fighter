@@ -170,6 +170,48 @@ body {
 		snd.plays++;
 		return 1;
 	};
+	// One looping sound (Parry Fighter v0.14: the charging hum), with a short fade
+	// at both ends. sfx.gd stops it for a pause and starts it again after.
+	var loop = snd.loop = { src: null, gain: null, starts: 0 };
+	snd.loopStop = function () {
+		var s = loop.src, g = loop.gain;
+		loop.src = null;
+		loop.gain = null;
+		if (!s) { return 1; }
+		try {
+			var t = s.context.currentTime;
+			g.gain.cancelScheduledValues(t);
+			g.gain.setValueAtTime(g.gain.value, t);
+			g.gain.linearRampToValueAtTime(0, t + 0.06);
+			s.stop(t + 0.08);
+		} catch (e) {}
+		return 1;
+	};
+	snd.loopStart = function (name, pitch, volume) {
+		snd.loopStop();
+		var c = snd.ctx;
+		var b = snd.buffers[name];
+		if (!c || !b) { return 0; }
+		if (c.state !== 'running') { c.resume().catch(function () {}); }
+		var s = c.createBufferSource();
+		s.buffer = b;
+		s.loop = true;
+		s.playbackRate.value = pitch;
+		var g = c.createGain();
+		g.gain.setValueAtTime(0, c.currentTime);
+		g.gain.linearRampToValueAtTime(volume, c.currentTime + 0.08);
+		s.connect(g);
+		g.connect(snd.out);
+		s.start(0);
+		loop.src = s;
+		loop.gain = g;
+		loop.starts++;
+		return 1;
+	};
+	snd.loopPitch = function (pitch) {
+		if (loop.src) { loop.src.playbackRate.value = pitch; }
+		return 1;
+	};
 	// Background music (v2.22). scripts/music.gd hands each track over once (an
 	// .m4a file as base64, decoded by the browser) and asks for it by name. The
 	// file holds the loop with 2 s of its own end before it and 2 s of its start
@@ -304,7 +346,7 @@ body {
 		}
 	};
 	cf.state = function () { return all().map(function (c) { return c.state; }).join(','); };
-	function away() { cf.needTap = true; cf.rebuild = true; }
+	function away() { cf.needTap = true; cf.rebuild = true; snd.loopStop(); }
 	document.addEventListener('visibilitychange', function () {
 		if (document.hidden) { away(); } else { cf.wake(false); }
 	});
@@ -334,7 +376,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":11204744,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":12424748,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
